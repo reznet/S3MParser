@@ -324,6 +324,10 @@
                 //"--exclude-channel", "3",
                 //"--exclude-channel", "4",
                 //"--exclude-channel", "5",
+                "--sample-notehead", "1:neomensural", // 12.5% duty
+                "--sample-notehead", "2:harmonic-mixed", // 25.0% duty
+                "--sample-notehead", "3:default", // 50.0% duty
+                "--sample-notehead", "4:diamond", // 75.0% duty
                 "--exporter", "lilypond",
             ],
             "cwd": "${workspaceFolder}",

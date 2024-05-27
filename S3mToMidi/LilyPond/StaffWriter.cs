@@ -10,12 +10,18 @@ namespace S3mToMidi.LilyPond
         private readonly Pitch pitch = new Pitch();
         private readonly Time time = new Time();
 
-        private readonly Notehead notehead= new Notehead();
+        private readonly Notehead notehead;
         private string currentNotehead;
 
-        public StaffWriter(LilyPondTextWriter writer)
+        public StaffWriter(LilyPondTextWriter writer) : this(writer, new Notehead())
+        {
+            
+        }
+
+        public StaffWriter(LilyPondTextWriter writer, Notehead notehead)
         {
             this.writer = writer;
+            this.notehead = notehead;
             this.currentNotehead = this.notehead.Default;
         }
 

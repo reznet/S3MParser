@@ -2,21 +2,19 @@ namespace S3mToMidi.LilyPond
 {
     public class Notehead
     {
-        private static Dictionary<int, string> noteHeadStyles = new Dictionary<int, string>()
+        private Dictionary<int, string> noteHeadStyles = new Dictionary<int, string>()
         {
             { 1, "default"},
-            /*
             { 2, "harmonic" },
             { 3, "diamond" },
             { 4, "cross" },
-            */
         };
 
         public string Default
         {
             get
             {
-                return noteHeadStyles[1];
+                return "default";
             }
         }
 
@@ -29,6 +27,11 @@ namespace S3mToMidi.LilyPond
             }
 
             return noteHeadStyle;
+        }
+
+        public void SetNotehead(int instrument, string notehead)
+        {
+            noteHeadStyles[instrument] = notehead;
         }
     }
 }

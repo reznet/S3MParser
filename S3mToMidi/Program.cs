@@ -34,6 +34,9 @@ namespace S3mToMidi
 
             [Option('o', "output", Required = false, HelpText = "Path to write the output to.")]
             public string? OutputFile { get; set; }
+
+            [Option("sample-notehead", Required = false, HelpText = "Override the notehead used for a sample.  Format <sample-number>:<notehead name>.  Sample numbers start at 1.")]
+            public IEnumerable<string> SampleNoteheads { get; set; }
         }
 
         private static void Main(string[] args)
@@ -89,7 +92,23 @@ namespace S3mToMidi
 
             using (var stringWriter = new StringWriter())
             {
+                Dictionary<int, string> sampleNoteheadOverrides = new Dictionary<int, string>();
+                if(o.SampleNoteheads != null)
+                {
+                    foreach(var sampleNoteheadArgument in o.SampleNoteheads)
+                    {
+                        int delimterIndex = sampleNoteheadArgument.IndexOf(':');
+                        if(delimterIndex < 0)
+                        {
+                            throw new Exception($"Sample notehead argument {sampleNoteheadArgument} is not in a valid format.");
+                        }
+                        int sampleNumber = int.Parse(sampleNoteheadArgument.Substring(0, delimterIndex));
+                        string noteheadName = sampleNoteheadArgument.Substring(delimterIndex + 1);
+                        sampleNoteheadOverrides.Add(sampleNumber, noteheadName);
+                    }
+                }
                 var writer = new LilyPondWriter(stringWriter);
+                writer.OverrideNoteheads(sampleNoteheadOverrides);
                 writer.Write(noteEvents);
 
                 Console.Out.WriteLine(stringWriter.ToString());

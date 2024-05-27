@@ -14,11 +14,21 @@ namespace S3mToMidi
     internal class LilyPondWriter
     {
         private readonly TextWriter writer;
+        private Notehead notehead;
 
         internal LilyPondWriter(TextWriter writer)
         {
             if (writer == null) { throw new ArgumentNullException(nameof(writer)); }
             this.writer = writer;
+            this.notehead = new Notehead();
+        }
+
+        public void OverrideNoteheads(Dictionary<int, string> noteheads)
+        {
+            foreach(var pair in noteheads)
+            {
+                this.notehead.SetNotehead(pair.Key, pair.Value);
+            }
         }
 
         public string Write(Dictionary<int, ImmutableList<Event>> allEvents)
@@ -72,7 +82,7 @@ namespace S3mToMidi
                 .ToImmutableList();
 
                 LilyPondTextWriter lilyPondWriter = new LilyPondTextWriter();
-                new StaffWriter(lilyPondWriter).Write(withRests);
+                new StaffWriter(lilyPondWriter, notehead).Write(withRests);
                 lilyPondWriter.Flush(writer);
             }
 

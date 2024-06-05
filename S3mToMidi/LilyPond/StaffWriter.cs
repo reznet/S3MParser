@@ -13,6 +13,9 @@ namespace S3mToMidi.LilyPond
         private readonly Notehead notehead;
         private string currentNotehead;
 
+        private readonly NoteheadColor noteheadColor;
+        private string currentNoteheadColor;
+
         public StaffWriter(LilyPondTextWriter writer) : this(writer, new Notehead())
         {
             
@@ -23,6 +26,8 @@ namespace S3mToMidi.LilyPond
             this.writer = writer;
             this.notehead = notehead;
             this.currentNotehead = this.notehead.Default;
+            this.noteheadColor = new NoteheadColor();
+            this.currentNoteheadColor = this.noteheadColor.Default;
         }
 
         public void Write(ImmutableList<Event> events)
@@ -93,8 +98,14 @@ namespace S3mToMidi.LilyPond
                             string newNotehead = notehead.GetNotehead(noteWithDuration.Instrument);
                             if(newNotehead != currentNotehead)
                             {
-                                writer.WriteLine("\\override NoteHead.style = #'" + newNotehead);
+                                //writer.WriteLine("\\override NoteHead.style = #'" + newNotehead);
                                 currentNotehead = newNotehead;
+                            }
+                            string newNoteheadColor = noteheadColor.GetNoteheadColor(noteWithDuration.Instrument);
+                            if(newNoteheadColor != currentNoteheadColor)
+                            {
+                                writer.WriteLine("\\override NoteHead.color = #(universal-color '" + newNoteheadColor + ")");
+                                currentNoteheadColor = newNoteheadColor;
                             }
                             writer.Write(pitch.ChannelNoteToLilyPondPitch(noteWithDuration.Pitch));
                         }

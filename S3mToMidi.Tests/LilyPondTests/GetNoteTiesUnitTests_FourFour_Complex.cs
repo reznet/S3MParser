@@ -56,4 +56,31 @@ public class GetNoteTiesUnitTests_FourFour_Complex
         Assert.AreEqual(Durations.EighthNote, ties[0]);
         Assert.AreEqual(Durations.SixteenthNote, ties[1]);
     }
+
+    [TestMethod]
+    [DataRow(4, 4)]
+    [DataRow(6, 8)]
+    [DataRow(7, 4)]
+    [DataRow(41, 12)]
+    [DataRow(13, 32)]
+    public void EveryRowAlignedDurationCanBeWritten(int beatsPerBar, int beatValue)
+    {
+        // tracker rows are always a multiple of 4 ticks
+        var subdivider = new MeterSubdivider(beatsPerBar, beatValue);
+        var time = new Time();
+        for (int start = 0; start < subdivider.MeasureDuration; start += 4)
+        {
+            for (int end = start + 4; end <= subdivider.MeasureDuration; end += 4)
+            {
+                var ties = subdivider.GetSubdivisions(start, end);
+
+                Assert.AreEqual(end - start, ties.Sum(), $"wrong sum for {start}-{end}");
+                foreach (var tie in ties)
+                {
+                    // fails a Debug.Assert for durations that LilyPond cannot write
+                    time.ConvertToLilyPondDuration(tie);
+                }
+            }
+        }
+    }
 }

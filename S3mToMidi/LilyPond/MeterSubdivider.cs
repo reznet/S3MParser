@@ -87,8 +87,10 @@ namespace S3mToMidi.LilyPond
             bool needsTuplets = time % BinaryGrid != 0 || remaining % BinaryGrid != 0;
             var candidates = needsTuplets ? PlainDurations.Concat(TripletDurations) : PlainDurations;
 
+            // tracker rows are always an even number of ticks, so never step onto an odd tick
+            // (a 128th note is 3 ticks) because the rest of the duration could not be written from there
             var aligned = candidates
-                .Where(d => d <= remaining && time % d == 0 && !CrossesStrongerBoundary(time, time + d, GetComparableDuration(d)))
+                .Where(d => d <= remaining && time % d == 0 && (time + d) % 2 == 0 && !CrossesStrongerBoundary(time, time + d, GetComparableDuration(d)))
                 .ToList();
 
             // when starting off the plain grid (after a tuplet), get back onto it as soon as possible
@@ -106,7 +108,7 @@ namespace S3mToMidi.LilyPond
                 return aligned.Max();
             }
 
-            var anyFit = PlainDurations.Concat(TripletDurations).Where(d => d <= remaining).DefaultIfEmpty(0).Max();
+            var anyFit = PlainDurations.Concat(TripletDurations).Where(d => d <= remaining && (time + d) % 2 == 0).DefaultIfEmpty(0).Max();
             Debug.Assert(0 < anyFit, $"cannot write duration {remaining} at {time}");
             return 0 < anyFit ? anyFit : remaining;
         }

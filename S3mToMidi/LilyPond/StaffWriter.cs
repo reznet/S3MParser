@@ -124,7 +124,8 @@ namespace S3mToMidi.LilyPond
                             writer.Write(lilypondDuration);
                         }
 
-                        if (noteWithDuration != null && j + 1 < subDurations.Length)
+                        bool isLastPiece = i + 1 == durations.Length && j + 1 == subDurations.Length;
+                        if (noteWithDuration != null && (!isLastPiece || noteWithDuration.TieToNext))
                         {
                             writer.Write("~");
                         }

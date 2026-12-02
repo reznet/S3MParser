@@ -66,6 +66,7 @@ namespace S3mToMidi
                     Console.Out.WriteLine("Could not find any complete notes in channel {0}", channelNumber);
                     continue;
                 }
+                collapsedEvents = SplitNotesAtTempoChanges(collapsedEvents);
                 var withRests = WithRestEvents(collapsedEvents).ToImmutableList();
                 var withSplits = SplitNotesByTimeSignature2(withRests).ToImmutableList();
 
@@ -231,8 +232,17 @@ namespace S3mToMidi
                 var @event = events[i];
 
                 // get the easy stuff out of the way
-                if (@event is TempoEvent)
+                if (@event is TempoEvent tempoEvent)
                 {
+                    // rest until the tempo change so that it happens at the right time
+                    var restDuration = tempoEvent.Tick - time;
+                    if (0 < restDuration)
+                    {
+                        var rest = new RestEvent(time, restDuration);
+                        firstRest ??= rest;
+                        yield return rest;
+                        time += restDuration;
+                    }
                     yield return @event;
                     continue;
                 }
@@ -281,6 +291,40 @@ namespace S3mToMidi
                     Debug.Fail("boom");
                 }
             }
+        }
+
+        /// <summary>
+        /// Splits notes into tied notes at tempo changes, since LilyPond can only change tempo between notes.
+        /// </summary>
+        private static ImmutableList<Event> SplitNotesAtTempoChanges(ImmutableList<Event> events)
+        {
+            var tempoTicks = events.OfType<TempoEvent>().Select(e => e.Tick).Distinct().Order().ToList();
+            var result = new List<Event>();
+            foreach (var @event in events)
+            {
+                if (@event is not NoteWithDurationEvent note)
+                {
+                    result.Add(@event);
+                    continue;
+                }
+
+                int start = note.Tick;
+                int end = note.Tick + note.Duration;
+                var splits = tempoTicks.Where(t => start < t && t < end).Append(end).ToList();
+                for (int i = 0; i < splits.Count; i++)
+                {
+                    result.Add(new NoteWithDurationEvent(start, splits[i] - start, note.Pitch, note.Velocity, note.Instrument)
+                    {
+                        TieToNext = i + 1 < splits.Count || note.TieToNext,
+                    });
+                    start = splits[i];
+                }
+            }
+
+            return result
+                .OrderBy(e => e.Tick)
+                .ThenBy(e => e is TimeSignatureEvent ? -1 : e is TempoEvent ? 0 : 1)
+                .ToImmutableList();
         }
 
         private IEnumerable<Event> CollapseNoteEvents(List<Event> events)

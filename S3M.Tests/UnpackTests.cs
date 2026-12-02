@@ -12,7 +12,7 @@
         [TestMethod]
         public void ReadShortAsIntWithSecondByteSet()
         {
-            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)1 }, 16);
+            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)1 }, 1 << 8);
         }
 
         [TestMethod]
@@ -24,25 +24,25 @@
         [TestMethod]
         public void ReadLongAsIntWithFirstByteSet()
         {
-            ReadBytesAndAssertExpected(new[] { (byte)1, (byte)0, (byte)0, (byte)0 }, 1 << 4);
+            ReadBytesAndAssertExpected(new[] { (byte)1, (byte)0, (byte)0, (byte)0 }, 1);
         }
 
         [TestMethod]
         public void ReadLongAsIntWithSecondByteSet()
         {
-            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)1, (byte)0, (byte)0 }, 1 << 0);
+            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)1, (byte)0, (byte)0 }, 1 << 8);
         }
 
         [TestMethod]
         public void ReadLongAsIntWithThirdByteSet()
         {
-            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)0, (byte)1, (byte)0 }, 1 << 12);
+            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)0, (byte)1, (byte)0 }, 1 << 16);
         }
 
         [TestMethod]
         public void ReadLongAsIntWithFourthByteSet()
         {
-            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)0, (byte)0, (byte)1 }, 1 << 8);
+            ReadBytesAndAssertExpected(new[] { (byte)0, (byte)0, (byte)0, (byte)1 }, 1 << 24);
         }
 
         private void ReadBytesAndAssertExpected(byte[] bytes, int expected)

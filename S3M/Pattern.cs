@@ -15,7 +15,7 @@ namespace S3M
             set;
         }
 
-        public Row[] Rows = new Row[S3MFile.ROW_COUNT];
+        public Row[] Rows;
 
         public IEnumerable<ChannelEvent> EventsByChannel
         {

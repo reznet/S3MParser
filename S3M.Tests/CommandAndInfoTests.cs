@@ -59,6 +59,30 @@ namespace S3M.Tests
             CreateAndVerify("FBA", CommandType.PitchSlideUp, 0xBA, 0);
         }
 
+        [TestMethod]
+        public void CxxIsBinaryCodedDecimal()
+        {
+            CreateAndVerify("C10", CommandType.BreakPatternToRow, 10, 0);
+        }
+
+        [TestMethod]
+        [DataRow("D04", CommandType.VolumeSlideDown, 4)]
+        [DataRow("D0F", CommandType.VolumeSlideDown, 0xF)]
+        [DataRow("D40", CommandType.VolumeSlideUp, 4)]
+        [DataRow("DF0", CommandType.VolumeSlideUp, 0xF)]
+        [DataRow("DF4", CommandType.FineVolumeSlideDown, 4)]
+        [DataRow("D4F", CommandType.FineVolumeSlideUp, 4)]
+        public void Dxy(string commandAndInfo, CommandType expectedCommand, int expectedX)
+        {
+            CreateAndVerify(commandAndInfo, expectedCommand, expectedX, 0);
+        }
+
+        [TestMethod]
+        public void UnsupportedCommandDoesNotThrow()
+        {
+            CreateAndVerify("X12", CommandType.None, 1, 2);
+        }
+
         private static void CreateAndVerify(string commandAndInfo, CommandType expectedCommand, int expectedX, int expectedY)
         {
             var result = CreateCommandAndInfo(commandAndInfo);

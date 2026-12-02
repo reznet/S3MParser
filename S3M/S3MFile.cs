@@ -31,7 +31,7 @@ namespace S3M
 
         public static S3MFile Parse(string path)
         {
-            FileStream stream = new FileStream(path, FileMode.Open);
+            using FileStream stream = File.OpenRead(path);
             using (BinaryReader reader = new BinaryReader(stream))
             {
                 S3MFile file = new S3MFile();
@@ -94,10 +94,17 @@ namespace S3M
             for (int patternIndex = 0; patternIndex < patternPointers.Length; patternIndex++)
             {
                 int patternPointer = patternPointers[patternIndex];
-                int patternStartIndex = patternPointer * 16;
-                stream.Seek(patternStartIndex, SeekOrigin.Begin);
-                // Console.Out.WriteLine("Parsing pattern {0} at {1}.", patternIndex + 1, patternStartIndex);
-                Pattern pattern = Pattern.Read(stream, reader);
+                Pattern pattern;
+                if (patternPointer == 0)
+                {
+                    // a parapointer of 0 means the pattern is empty and has no data in the file
+                    pattern = new Pattern();
+                }
+                else
+                {
+                    stream.Seek(patternPointer * 16, SeekOrigin.Begin);
+                    pattern = Pattern.Read(stream, reader);
+                }
                 pattern.PatternNumber = patternIndex;
                 yield return pattern;
             }
@@ -118,7 +125,10 @@ namespace S3M
         {
             byte[] scrm = reader.ReadBytes(4);
             string scrmString = Encoding.ASCII.GetString(scrm);
-            Debug.Assert(scrmString == "SCRM", "Parse Assert", String.Format("Did not find SCRM token.  Instead, found {0}.", scrmString));
+            if (scrmString != "SCRM")
+            {
+                throw new InvalidDataException(string.Format("Not an S3M file. Did not find SCRM token.  Instead, found {0}.", scrmString));
+            }
         }
 
         private static void CheckStreamPosition(FileStream stream, int targetPosition)

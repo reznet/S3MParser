@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Diagnostics.Metrics;
-using S3M;
 
 namespace S3mToMidi
 {
@@ -8,7 +6,8 @@ namespace S3mToMidi
     {
         private readonly Dictionary<int, OutputChannel> _outputChannels = new Dictionary<int, OutputChannel>();
 
-        private readonly Func<int> GetNextAvailableMidiChannel;
+        // meta events (tempo, time signature, ...) that need to be copied to output channels created later
+        private readonly List<Event> _metaEvents = [];
 
         private readonly Func<int, OutputChannel> GetNewOutputChannel;
 
@@ -20,24 +19,23 @@ namespace S3mToMidi
 
         public bool IsMuted { get; }
 
-        public ChannelMultiplexer(int inputChannelNumber, int defaultVolume, bool isMuted, Func<int> getNextAvailableMidiChannel, Func<int, int, int> getChannelKey, Func<int, OutputChannel> getNewOutputChannel)
+        public ChannelMultiplexer(int inputChannelNumber, int defaultVolume, bool isMuted, Func<int, int, int> getChannelKey, Func<int, OutputChannel> getNewOutputChannel)
         {
             InputChannelNumber = inputChannelNumber;
             DefaultVolume = defaultVolume;
             IsMuted = isMuted;
-            GetNextAvailableMidiChannel = getNextAvailableMidiChannel;
             GetChannelKey = getChannelKey;
             GetNewOutputChannel = getNewOutputChannel;
         }
 
         public void AddEvent(Event @event)
         {
-            this[1].AddEvent(@event);
-        }
-
-        public void AddEvent(NoteEvent noteEvent)
-        {
-            this[noteEvent.Instrument].AddEvent(noteEvent);
+            Debug.Assert(@event is not NoteEvent, "use NoteOn and NoteOff to add note events");
+            _metaEvents.Add(@event);
+            foreach (var outputChannel in _outputChannels.Values)
+            {
+                outputChannel.AddEvent(@event);
+            }
         }
 
         public void NoteOn(int tick, int instrument, int note, int? volume)
@@ -82,11 +80,19 @@ namespace S3mToMidi
             }
         }
 
+        public int? PlayingVelocity
+        {
+            get
+            {
+                return _outputChannels.Values.Where(c => c.IsPlayingNote).Select(c => (int?)c.CurrentNote!.Velocity).FirstOrDefault();
+            }
+        }
+
         public int? PlayingInstrument
         {
             get
             {
-                return _outputChannels.Values.Where(c => c.IsPlayingNote).Select(c => c.CurrentNote.Instrument).FirstOrDefault();
+                return _outputChannels.Values.Where(c => c.IsPlayingNote).Select(c => (int?)c.CurrentNote!.Instrument).FirstOrDefault();
             }
         }
 
@@ -97,14 +103,18 @@ namespace S3mToMidi
                 var channelKey = GetChannelKey(InputChannelNumber, instrument);
                 if (!_outputChannels.TryGetValue(channelKey, out OutputChannel? value))
                 {
-                    value = CreateOutputChannel();
+                    value = CreateOutputChannel(channelKey);
+                    foreach (var metaEvent in _metaEvents)
+                    {
+                        value.AddEvent(metaEvent);
+                    }
                     _outputChannels.Add(channelKey, value);
                 }
                 return value;
             }
         }
 
-        private OutputChannel CreateOutputChannel()
+        private OutputChannel CreateOutputChannel(int channelKey)
         {
             if (IsMuted)
             {
@@ -112,15 +122,7 @@ namespace S3mToMidi
             }
             else
             {
-                int channelNumber = GetNextAvailableMidiChannel();
-                if (channelNumber == 10)
-                {
-                    // avoid General Midi channel 10 because players interpret it as a drum channel
-                    Console.WriteLine("Skipping output drum channel 10");
-                    channelNumber = GetNextAvailableMidiChannel();
-                }
-
-                return GetNewOutputChannel(channelNumber);
+                return GetNewOutputChannel(channelKey);
             }
         }
     }

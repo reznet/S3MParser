@@ -22,7 +22,6 @@ namespace S3mToMidi
             Debug.Assert(0 <= Channel, "invalid channel");
             Debug.Assert(0 <= Instrument, "invalid instrument");
             Debug.Assert(0 <= Pitch, "invalid pitch");
-            Debug.Assert(Channel < 16, "channel must be less than 16");
             Debug.Assert(0 <= Velocity, "invalid velocity");
         }
 

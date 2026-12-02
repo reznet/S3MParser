@@ -8,120 +8,105 @@ namespace S3mToMidi
     internal class MidiWriter
     {
         private const int MAX_MIDI_CHANNEL = 16;
+
+        // General MIDI reserves channel 10 for drums
+        private const int DRUM_MIDI_CHANNEL = 10;
+
         public MidiFile Write(Dictionary<int, ImmutableList<Event>> allEvents)
         {
-            var channelLastTicks = new Dictionary<int, int>();
-            for (int i = 0; i < MAX_MIDI_CHANNEL; i++)
-            {
-                channelLastTicks[i] = 0;
-            }
-
             List<TrackChunk> tracks = [];
-            foreach (var channelNumber in allEvents.Keys)
+            int nextMidiChannel = 1;
+            bool isFirstTrack = true;
+            foreach (var outputChannelNumber in allEvents.Keys.Order())
             {
-                var trackEvents = allEvents[channelNumber];
-                var midiEvents = trackEvents
-                    .OrderBy(trackEvent => trackEvent.Tick)
-                    .SelectMany(trackEvent => Convert(trackEvent, channelLastTicks))
-                    .Where(midiEvent => midiEvent != null)
-                    .Select(midiEvent => midiEvent);
-
-                TrackChunk track = new(midiEvents);
-                tracks.Add(track);
-            }
-
-            MidiFile file = new(tracks);
-
-            return file;
-        }
-
-        private HashSet<int> initializedChannels = new HashSet<int>();
-
-        private IEnumerable<MidiEvent?> Convert(Event e, Dictionary<int, int> channelLastTicks)
-        {
-            if (e is NoteEvent note)
-            {
-                Console.WriteLine("Converting Tick {0} Channel {1} Instrument {2} Event {3}", note.Tick, note.Channel, note.Instrument, note.Type);
-
-                // ignore channels beyond what MIDI supports
-                if (MAX_MIDI_CHANNEL < note.Channel)
+                if (nextMidiChannel == DRUM_MIDI_CHANNEL)
                 {
-                    Console.WriteLine("Ignoring note event {0} because its MIDI channel is greater than the maximum allowed 16.", note);
-                    yield return null;
+                    nextMidiChannel++;
+                }
+                if (MAX_MIDI_CHANNEL < nextMidiChannel)
+                {
+                    Console.Error.WriteLine("Ignoring output channel {0} because all MIDI channels are in use.", outputChannelNumber);
+                    continue;
                 }
 
+                int midiChannel = nextMidiChannel++;
+                int lastTick = 0;
+                List<MidiEvent> midiEvents = [];
+                bool hasWrittenProgramChange = false;
+
+                // meta events are copied to every output channel, so only write them once
+                var trackEvents = allEvents[outputChannelNumber]
+                    .Where(e => isFirstTrack || e is NoteEvent)
+                    .OrderBy(e => e.Tick)
+                    .ThenBy(e => e is NoteEvent ? 1 : 0);
+
+                foreach (var trackEvent in trackEvents)
+                {
+                    foreach (var midiEvent in Convert(trackEvent, midiChannel, ref hasWrittenProgramChange))
+                    {
+                        midiEvent.DeltaTime = trackEvent.Tick - lastTick;
+                        lastTick = trackEvent.Tick;
+                        midiEvents.Add(midiEvent);
+                    }
+                }
+
+                tracks.Add(new TrackChunk(midiEvents));
+                isFirstTrack = false;
+            }
+
+            if (tracks.Count == 0)
+            {
+                // a MIDI file needs at least one track to be valid
+                tracks.Add(new TrackChunk());
+            }
+
+            return new MidiFile(tracks);
+        }
+
+        private static List<MidiEvent> Convert(Event e, int midiChannel, ref bool hasWrittenProgramChange)
+        {
+            List<MidiEvent> result = [];
+            var channel = (FourBitNumber)(midiChannel - 1);
+            if (e is NoteEvent note)
+            {
+                var pitch = (SevenBitNumber)ChannelNoteToMidiPitch(note.Pitch);
+                var velocity = (SevenBitNumber)ChannelVelocityToMidiVolume(note.Velocity);
                 if (note.Type == NoteEvent.EventType.NoteOff)
                 {
-                    //Console.Out.WriteLine("Channel {0} NoteOff Pitch {1}", note.Channel, note.Pitch);
-                    yield return new NoteOffEvent((SevenBitNumber)ChannelNoteToMidiPitch(note.Pitch), (SevenBitNumber)ChannelVelocityToMidiVolume(note.Velocity))
-                    {
-                        Channel = (FourBitNumber)(note.Channel - 1),
-                        DeltaTime = GetDeltaTimeForChannelTick(note.Channel, note.Tick, channelLastTicks)
-                    };
+                    result.Add(new NoteOffEvent(pitch, velocity) { Channel = channel });
                 }
                 else
                 {
-                    if (!initializedChannels.Contains(note.Channel))
+                    if (!hasWrittenProgramChange)
                     {
-                        initializedChannels.Add(note.Channel);
-                        yield return new ProgramChangeEvent()
-                        {
-                            Channel = (FourBitNumber)(note.Channel - 1),
-                            ProgramNumber = (SevenBitNumber)0,
-                            DeltaTime = GetDeltaTimeForChannelTick(note.Channel, note.Tick, channelLastTicks)
-                        };
+                        hasWrittenProgramChange = true;
+                        result.Add(new ProgramChangeEvent((SevenBitNumber)0) { Channel = channel });
                     }
-                    //Console.Out.WriteLine("Channel {0} NoteOn Pitch {1}", note.Channel, note.Pitch);
-                    yield return new NoteOnEvent((SevenBitNumber)ChannelNoteToMidiPitch(note.Pitch), (SevenBitNumber)ChannelVelocityToMidiVolume(note.Velocity))
-                    {
-                        Channel = (FourBitNumber)(note.Channel - 1),
-                        DeltaTime = GetDeltaTimeForChannelTick(note.Channel, note.Tick, channelLastTicks)
-                    };
+                    result.Add(new NoteOnEvent(pitch, velocity) { Channel = channel });
                 }
             }
             else if (e is TempoEvent tempoEvent)
             {
-                //Console.Out.WriteLine("TempoEvent Tick {0} Tempo {1} {2}", tempoEvent.Tick, tempoEvent.TempoBpm, 60000000 / tempoEvent.TempoBpm);
-
-                yield return new SetTempoEvent(60000000 / tempoEvent.TempoBpm)
-                {
-                    // todo how to compute delta for tempo events - which channel?
-                    // maybe a pseudo-channel for tempo?
-                    DeltaTime = GetDeltaTimeForChannelTick(1, tempoEvent.Tick, channelLastTicks),
-
-                };
-
+                result.Add(new SetTempoEvent(60000000 / tempoEvent.TempoBpm));
             }
             else if (e is TimeSignatureEvent timeSignatureEvent)
             {
-                // Console.WriteLine("TimeSignatureEvent Tick {0} {1}/{2}", timeSignatureEvent.Tick, timeSignatureEvent.BeatsPerBar, timeSignatureEvent.BeatValue);
                 const byte ClocksPerMetronomeClick = 24;
                 const byte ThirtySecondNotesPerQuarterNote = 8;
-                yield return new Melanchall.DryWetMidi.Core.TimeSignatureEvent((byte)timeSignatureEvent.BeatsPerBar,
+                result.Add(new Melanchall.DryWetMidi.Core.TimeSignatureEvent((byte)timeSignatureEvent.BeatsPerBar,
                                               (byte)timeSignatureEvent.BeatValue,
                                               ClocksPerMetronomeClick,
-                                              ThirtySecondNotesPerQuarterNote)
-                {
-                    // todo: how to compute delta for events that don't have a channel
-                    DeltaTime = GetDeltaTimeForChannelTick(1, timeSignatureEvent.Tick, channelLastTicks)
-                };
-
+                                              ThirtySecondNotesPerQuarterNote));
+            }
+            else if (e is SongEndEvent)
+            {
+                // the end of track event is written automatically
             }
             else
             {
                 Debug.Fail("unknown event type " + e.GetType().Name);
-                yield return null;
             }
-        }
-
-        private static int GetDeltaTimeForChannelTick(int channel, int tick, Dictionary<int, int> channelLastTicks)
-        {
-            var lastTick = channelLastTicks[channel];
-            var delta = tick - lastTick;
-
-            channelLastTicks[channel] = tick;
-
-            return delta;
+            return result;
         }
 
         private static int ChannelNoteToMidiPitch(int note)
@@ -130,12 +115,12 @@ namespace S3mToMidi
             int step = note & 15;
             int octave = 1 + (note >> 4);
 
-            return (octave * 12) + step;
+            return Math.Clamp((octave * 12) + step, 0, 127);
         }
 
         private static int ChannelVelocityToMidiVolume(int velocity)
         {
-            return velocity == 0 ? 0 : (velocity * 2) - 1;
+            return velocity == 0 ? 0 : Math.Clamp((velocity * 2) - 1, 0, 127);
         }
     }
 }

@@ -12,7 +12,7 @@ namespace S3mToMidi.LilyPond
         {
             { 1, "orange"},
             { 2, "blue" },
-            { 3, "bluegreen " },
+            { 3, "bluegreen" },
             { 4, "redpurple" },
         };
 

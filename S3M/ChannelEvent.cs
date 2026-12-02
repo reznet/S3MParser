@@ -4,7 +4,7 @@
     {
         public ChannelEvent(int channelNumber)
         {
-            ChannelNumber = channelNumber; ;
+            ChannelNumber = channelNumber;
         }
         public int ChannelNumber { get; }
         public int Note = -1;
@@ -12,8 +12,13 @@
         public int? Volume;
         public CommandType Command = CommandType.None;
         public int Data = -1;
+
+        /// <summary>
+        /// Gets or sets the second parameter of two-parameter commands (e.g. the y in Hxy).
+        /// </summary>
+        public int DataY;
         public Row? Row;
-        public Pattern Pattern => Row.Pattern;
+        public Pattern Pattern => Row!.Pattern;
 
         public NoteAction NoteAction => Note switch
         {
@@ -22,9 +27,15 @@
             _ => NoteAction.Start,
         };
 
-        public bool HasVolume { get; private set; }
+        public bool HasVolume => Volume.HasValue;
 
         public bool HasInstrument => Instrument > 0;
+
+        /// <summary>
+        /// Gets a value indicating whether the event has no note, instrument, volume, or command.
+        /// </summary>
+        public bool IsEmpty => Note == -1 && Instrument == null && Volume == null && Command == CommandType.None;
+
         public override string ToString()
         {
             return String.Format("Pattern:{6:D2} Row:{7:D2} Channel:{0:D2} Note:{1} Instrument:{2} Volume:{3} Command:{4} Data:{5}",
@@ -34,8 +45,8 @@
                 Volume,
                 Command.ToString(),
                 Data,
-                Row.Pattern.PatternNumber,
-                Row.RowNumber);
+                Row?.Pattern?.PatternNumber ?? -1,
+                Row?.RowNumber ?? -1);
         }
 
         private const byte CHANNEL_MASK = 31;                       // 0x00011111;
@@ -50,7 +61,8 @@
             {
                 return null;
             }
-            var channelNumber = (1 + first) & CHANNEL_MASK;
+            // channels are stored 0-based in the file but exposed 1-based
+            var channelNumber = (first & CHANNEL_MASK) + 1;
             ChannelEvent channelEvent = new(channelNumber);
             if ((first & NOTE_INSTRUMENT_FOLLOWS_MASK) == NOTE_INSTRUMENT_FOLLOWS_MASK)
             {
@@ -64,50 +76,13 @@
             }
             if ((first & COMMAND_FOLLOWS_MASK) == COMMAND_FOLLOWS_MASK)
             {
-                // given the effect ABC
-                // command byte is the decimal value of the first hex character in the command columns
-                // e.g. A => 10
                 byte commandByte = reader.ReadByte();
-
-                // databyte is the decimal value of the last two hex characters in the command columns
-                // e.g. BC => 118
                 byte dataByte = reader.ReadByte();
-
-                // hi and low are the decimal values of the last two hex characters
-                // e.g. B => 11, C = 12
-                // low comes before first
-                // e.g. B = low, C = high
-                // TODO are these backwards?
-                _ = (dataByte & 0xF0) >> 4;
-                _ = dataByte & 0xF;
-
-                // commandChar is the first hex character of the command columns
-                // e.g. A in the command ABC
-                // 0 is @, 1 is A, 2 is B, ...
-                _ = (char)('A' - 1 + commandByte);
-
-                // single argument "simple" commands (xx)
-                // use dataByte as the argument to the command
-                // A, B, C, G, T, U, V
-                //
-                // double argument simple commands (xy)
-                // H, I, J, K, L, O, Q, R, U
-                //
-                // two part command names:
-                // look at hi and low to determine which command it is
-                // D0y, Dx0, DFy, DxF
-                // EFx, EEx,
-                // Fxx, FFx, FEx
-                // S0, S1, S2, S3, S4, S8
-                // SA, SB, SC, SD, SE, SF
-
-                // default to channel event data equaling the command data
-                // commands with two part names will update this
-                channelEvent.Data = dataByte;
 
                 var commandAndInfo = CommandAndInfo.Create(commandByte, dataByte);
                 channelEvent.Command = commandAndInfo.Commmand;
                 channelEvent.Data = commandAndInfo.X;
+                channelEvent.DataY = commandAndInfo.Y;
             }
 
             return channelEvent;

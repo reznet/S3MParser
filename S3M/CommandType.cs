@@ -1,6 +1,4 @@
-﻿using System.Diagnostics;
-
-namespace S3M
+﻿namespace S3M
 {
     public enum CommandType
     {
@@ -58,7 +56,6 @@ namespace S3M
             int hi = (info & 0xF0) >> 4;
             int low = info & 0xF;
             char second = hi.ToString("X")[0];
-            char third = low.ToString("X")[0];
 
             CommandType type = CommandType.None;
             int x = 0;
@@ -81,23 +78,40 @@ namespace S3M
                     break;
                 case 'C':
                     type = CommandType.BreakPatternToRow;
-                    x = info;
+                    // the row number is stored as binary coded decimal, e.g. C10 = row 10
+                    x = hi * 10 + low;
                     break;
                 case 'D':
-                    switch (hi)
+                    // x holds the amount to slide by for all volume slides
+                    if (low == 0)
                     {
-                        case 0: // F0x
-                            type = CommandType.VolumeSlideDown;
-                            y = low;
-                            break;
-                        case 16: // DFy
-                            type = CommandType.FineVolumeSlideDown;
-                            y = low;
-                            break;
-                        default: // Dx0
-                            type = CommandType.FineVolumeSlideUp;
-                            x = hi;
-                            break;
+                        // Dx0 (also DF0 and D00)
+                        type = CommandType.VolumeSlideUp;
+                        x = hi;
+                    }
+                    else if (hi == 0)
+                    {
+                        // D0y (also D0F)
+                        type = CommandType.VolumeSlideDown;
+                        x = low;
+                    }
+                    else if (hi == 0xF)
+                    {
+                        // DFy
+                        type = CommandType.FineVolumeSlideDown;
+                        x = low;
+                    }
+                    else if (low == 0xF)
+                    {
+                        // DxF
+                        type = CommandType.FineVolumeSlideUp;
+                        x = hi;
+                    }
+                    else
+                    {
+                        // ST3 treats Dxy with both x and y set as a slide down by y
+                        type = CommandType.VolumeSlideDown;
+                        x = low;
                     }
                     break;
                 case 'E':
@@ -179,14 +193,16 @@ namespace S3M
                     y = low;
                     break;
                 case 'S':
-                    if(s_SEffects.ContainsKey(second))
+                    if (s_SEffects.TryGetValue(second, out CommandType sEffect))
                     {
-                        type = s_SEffects[second];
+                        type = sEffect;
                         x = low;
                     }
                     else
                     {
-                        Debug.Fail(string.Format("Unrecognized S effect {0}", second));
+                        // unsupported S effect, so preserve the parameters
+                        x = hi;
+                        y = low;
                     }
                     break;
                 case 'T':
@@ -202,14 +218,16 @@ namespace S3M
                     x = info;
                     break;
                 default:
-                    Debug.Fail(string.Format("Unrecognized command {0}", first));
+                    // unsupported command (e.g. IT-only effects), so preserve the parameters
+                    x = hi;
+                    y = low;
                     break;
             }
 
             return new CommandAndInfo() { Commmand = type, X = x, Y = y };
         }
 
-        private static Dictionary<char, CommandType> s_SEffects;
+        private static readonly Dictionary<char, CommandType> s_SEffects;
 
         static CommandAndInfo()
         {

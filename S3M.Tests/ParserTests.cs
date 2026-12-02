@@ -10,6 +10,7 @@
     [DeploymentItem("sd.s3m")]
     [DeploymentItem("d04.s3m")]
     [DeploymentItem("longname.s3m")]
+    [DeploymentItem("v-shock.s3m")]
     public class ParserTests
     {
         [TestMethod]
@@ -79,6 +80,21 @@
             row = file.Patterns[0].Rows[2];
             Assert.AreEqual(CommandType.Notedelay, row.ChannelEvents[0].Command);
             Assert.AreEqual(2, row.ChannelEvents[0].Data);
+        }
+
+        [TestMethod]
+        public void ChannelEventsAreStoredByChannelNumber()
+        {
+            // channel 3 is empty on this row, so channel 4 is the third event in the file
+            Row row = S3MFile.Parse("v-shock.s3m").Patterns[8].Rows[17];
+
+            Assert.AreEqual(CommandType.Notedelay, row.ChannelEvents[1].Command);
+            Assert.AreEqual(2, row.ChannelEvents[1].ChannelNumber);
+            Assert.IsTrue(row.ChannelEvents[2].IsEmpty);
+            Assert.AreEqual(3, row.ChannelEvents[2].ChannelNumber);
+            Assert.AreEqual(4, row.ChannelEvents[3].ChannelNumber);
+            Assert.AreEqual(20, row.ChannelEvents[3].Volume);
+            Assert.IsTrue(row.ChannelEvents[3].HasVolume);
         }
 
         [TestMethod]

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
-using Melanchall.DryWetMidi.Core;
 using S3M;
 
 namespace S3mToMidi
@@ -10,8 +9,6 @@ namespace S3mToMidi
         private readonly NoteEventGeneratorOptions options;
 
         private readonly Func<int, OutputChannel> getNewOutputChannel;
-
-        private int nextMidiChannel = 1;
 
         public NoteEventGenerator(NoteEventGeneratorOptions options, Func<int, OutputChannel> getNewOutputChannel)
         {
@@ -49,16 +46,10 @@ namespace S3mToMidi
             int rowSkip = 0;
             int finalRow = 0;
 
-            ChannelMultiplexer firstChannel = GetChannel(1);
-            TempoEvent initialTempoEvent = new(tick, file.InitialTempo);
+            int? initialTempo = null;
             bool hasAddedInitialTempo = false;
 
             Dictionary<int, int> lastInstrumentForChannel = new Dictionary<int, int>();
-            Dictionary<int, HashSet<Channel>> trackerChannelsAndMidiChannels = new Dictionary<int, System.Collections.Generic.HashSet<Channel>>();
-
-            //Console.WriteLine("writing initial time signature event at tick {0}", tick);
-            //TimeSignatureEvent currentTimeSignatureEvent = new(tick, 4, 4);
-            //firstChannel.AddEvent(currentTimeSignatureEvent);
 
             int takePatterns = int.MaxValue;
 
@@ -68,7 +59,13 @@ namespace S3mToMidi
                 orderIndex++;
                 if (order == 255)
                 {
+                    // end of song marker
                     break;
+                }
+                if (order == 254)
+                {
+                    // "+++" marker orders are skipped during playback
+                    continue;
                 }
 
                 var pattern = file.Patterns[order];
@@ -85,9 +82,10 @@ namespace S3mToMidi
                     if(c.IsPlayingNote)
                     {
                         var pitch = c.PlayingPitch;
-                        var instrument = c.PlayingInstrument;
+                        var instrument = c.PlayingInstrument!.Value;
+                        var velocity = c.PlayingVelocity;
                         c.NoteOff(tick);
-                        c.NoteOn(tick, 1, pitch, null); // hack instrument
+                        c.NoteOn(tick, instrument, pitch, velocity);
                     }
                 });
 
@@ -99,7 +97,6 @@ namespace S3mToMidi
                 for (; rowIndex < pattern.Rows.Length; rowIndex++)
                 {
                     Row row = pattern.Rows[rowIndex];
-                    Console.WriteLine("Pattern {0} Row {1}", pattern.PatternNumber, rowIndex);
                     finalRow = rowIndex;
                     rowSkip = 0;
                     bool breakPatternToRow = false;
@@ -114,9 +111,16 @@ namespace S3mToMidi
                             channel.NoteOff(tick);
                         }
 
-                        if (channelEvent.NoteAction == NoteAction.Start || channelEvent.HasInstrument)
+                        if (channelEvent.HasInstrument)
                         {
-                            int note = channelEvent.Note;
+                            lastInstrumentForChannel[channelEvent.ChannelNumber] = channelEvent.Instrument!.Value;
+                        }
+
+                        // an instrument without a note retriggers the playing note
+                        bool isRetrigger = channelEvent.NoteAction == NoteAction.None && channelEvent.HasInstrument && channel.IsPlayingNote;
+                        if (channelEvent.NoteAction == NoteAction.Start || isRetrigger)
+                        {
+                            int note = isRetrigger ? channel.PlayingPitch : channelEvent.Note;
                             var delay = 0;
 
                             if (channelEvent.Command == CommandType.Notedelay)
@@ -126,15 +130,14 @@ namespace S3mToMidi
                             int time = tick + rowSpeedToTicks(delay);
                             if (channel.IsPlayingNote)
                             {
-                                if (channelEvent.NoteAction == NoteAction.None)
-                                {
-                                    // get pitch from previous note start
-                                    note = channel.PlayingPitch;
-                                }
                                 channel.NoteOff(time);
                             }
-                            //int noteChannel = options.ChannelsFromPatterns ? channel.ChannelNumber : channel.Instrument - 1;
-                            channel.NoteOn(time, channelEvent.Instrument.Value, note, channelEvent.Volume);
+
+                            // a note without an instrument uses the last instrument played on the channel
+                            if (channelEvent.Volume != 0 && lastInstrumentForChannel.TryGetValue(channelEvent.ChannelNumber, out int instrument))
+                            {
+                                channel.NoteOn(time, instrument, note, channelEvent.Volume);
+                            }
                         }
                         else if (channelEvent.NoteAction == NoteAction.Stop && channel.IsPlayingNote)
                         {
@@ -149,39 +152,35 @@ namespace S3mToMidi
 
                         if (channelEvent.Command == CommandType.BreakPatternToRow)
                         {
+                            // keep processing the remaining channels on this row before breaking
                             breakPatternToRow = true;
                             rowSkip = channelEvent.Data;
-
-                            break;
                         }
-                        else if (channelEvent.Command == CommandType.SetSpeed)
+                        else if (channelEvent.Command == CommandType.SetSpeed && channelEvent.Data != 0)
                         {
                             speed = channelEvent.Data;
                             Console.WriteLine("Pattern {0} speed is now {1}", pattern.PatternNumber, speed);
                         }
-                        else if (channelEvent.Command == CommandType.SetTempo)
+                        // ST3 ignores tempos below 32 (0x20)
+                        else if (channelEvent.Command == CommandType.SetTempo && 32 <= channelEvent.Data)
                         {
-                            TempoEvent setTempoEvent = new(tick, channelEvent.Data);
                             if (!hasAddedInitialTempo)
                             {
-                                initialTempoEvent = setTempoEvent;
+                                initialTempo = channelEvent.Data;
                             }
                             else
                             {
-                                Console.WriteLine("NoteEventGenerator AddEvent TempoEvent");
-                                //firstChannel.AddEvent(setTempoEvent);
                                 ForEachChannel((channel) => channel.AddEvent(new TempoEvent(tick, channelEvent.Data)));
                             }
                         }
                     }
 
-                    if (rowIndex == 0 && !hasAddedInitialTempo)
+                    if (!hasAddedInitialTempo)
                     {
                         // avoid writing a tempo marking from the file header if we're immediately
                         // going to overwrite it from a channel event
-                        Console.WriteLine("NoteEventGenerator AddEvent InitialTempoEvent");
-                        //firstChannel.AddEvent(initialTempoEvent);
-                        ForEachChannel((channel) => channel.AddEvent(new TempoEvent(tick, file.InitialTempo)));
+                        int tempo = initialTempo ?? file.InitialTempo;
+                        ForEachChannel((channel) => channel.AddEvent(new TempoEvent(tick, tempo)));
                         hasAddedInitialTempo = true;
                     }
 
@@ -249,7 +248,7 @@ namespace S3mToMidi
 
                 if (0 < remainder)
                 {
-                    throw new Exception("The time signature in pattern {0} cannot be expressed with MIDI.");
+                    throw new Exception($"The time signature in pattern {pattern.PatternNumber} cannot be expressed with MIDI.");
                 }
 
                 ForEachChannel((channel) => 
@@ -308,13 +307,6 @@ namespace S3mToMidi
         }
         private SortedDictionary<int, ChannelMultiplexer> channels = [];
 
-        private void InitializeChannels(S3MFile file)
-        {
-            for (int i = 0; i < file.ChannelCount; i++)
-            {
-                GetChannel(i);
-            }
-        }
         private void ForEachChannel(Action<ChannelMultiplexer> action)
         {
             foreach(var channel in channels.Keys)
@@ -332,24 +324,12 @@ namespace S3mToMidi
                     channelNumber,
                     DefaultVolume,
                     options.ExcludedChannels.Contains(channelNumber),
-                    () => channelNumber,
                     options.ChannelInstrumentOutputBehavior == ChannelInstrumentOutputBehavior.Collapse ? GetChannelKeyForSharedOutputChannel : GetChannelKeyForSeparateOutputChannels,
                     getNewOutputChannel);
                 channels.Add(channelNumber, value);
             }
 
             return value;
-        }
-
-        private int GetNextAvailableMidiChannel()
-        {
-            /*
-            if (16 < nextMidiChannel)
-            {
-                throw new Exception("No more available midi channels.");
-            }
-            */
-            return nextMidiChannel++;
         }
 
         private int GetChannelKeyForSharedOutputChannel(int channelNumber, int _)

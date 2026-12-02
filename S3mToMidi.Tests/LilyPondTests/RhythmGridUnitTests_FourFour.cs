@@ -9,7 +9,7 @@ namespace S3mToMidi.Tests.LilyPondTests
         public void DottedHalfNoteOnBeatOne()
         {
             // arrange
-            var rhythmGrid = new RhythmGrid(4, Durations.QuarterNote);
+            var rhythmGrid = new RhythmGrid(4, 4);
 
             // act
             var options = rhythmGrid.GetDurationOptionsByStartTime(0);
@@ -26,7 +26,7 @@ namespace S3mToMidi.Tests.LilyPondTests
         public void GridContainsAllQuarterNoteOptions(int duration, int expectedOption, int startTime)
         {
             // arrange
-            var rhythmGrid = new RhythmGrid(4, Durations.QuarterNote);
+            var rhythmGrid = new RhythmGrid(4, 4);
 
             // act
             var options = rhythmGrid.GetDurationOptionsByStartTime(startTime);
@@ -41,7 +41,7 @@ namespace S3mToMidi.Tests.LilyPondTests
         public void GridContainsAllDottedEightNoteOptions(int duration, int expectedOption, int startTime)
         {
             // arrange
-            var rhythmGrid = new RhythmGrid(4, Durations.QuarterNote);
+            var rhythmGrid = new RhythmGrid(4, 4);
 
             // act
             var options = rhythmGrid.GetDurationOptionsByStartTime(startTime);

@@ -5,46 +5,40 @@ namespace S3M
     [DebuggerDisplay("RowNumber={RowNumber} Pattern={Pattern.PatternNumber}")]
     public class Row
     {
-
         public Row()
         {
-            ChannelEvents = Enumerable.Range(0, S3MFile.CHANNEL_COUNT).Select(i => new ChannelEvent(i)).ToArray();
+            ChannelEvents = Enumerable.Range(0, S3MFile.CHANNEL_COUNT).Select(i => new ChannelEvent(i + 1) { Row = this }).ToArray();
         }
+
         public int RowNumber
         {
             get;
             set;
         }
 
-        internal Pattern Pattern;
+        internal Pattern Pattern = null!;
 
+        /// <summary>
+        /// The events for this row, indexed by channel number - 1.
+        /// Channels without data in the file contain an empty event.
+        /// </summary>
         public ChannelEvent[] ChannelEvents;
 
         internal static Row Parse(BinaryReader reader)
         {
             Row row = new Row();
 
-            bool hasMoreChannels = true;
-
-            for (int i = 0; i < S3MFile.CHANNEL_COUNT; i++)
+            // some trackers write truncated patterns, so treat EOF as the end of the row
+            while (reader.BaseStream.Position < reader.BaseStream.Length)
             {
-                if (hasMoreChannels)
+                ChannelEvent? channelEvent = ChannelEvent.Parse(reader);
+                if (channelEvent == null)
                 {
-                    ChannelEvent channelEvent = ChannelEvent.Parse(reader);
-                    if (channelEvent == null)
-                    {
-                        hasMoreChannels = false;
-                    }
-                    else
-                    {
-                        channelEvent.Row = row;
-                        row.ChannelEvents[i] = channelEvent;
-                    }
+                    break;
                 }
-                else
-                {
-                    // TODO : put anything in the array?
-                }
+
+                channelEvent.Row = row;
+                row.ChannelEvents[channelEvent.ChannelNumber - 1] = channelEvent;
             }
 
             return row;

@@ -80,14 +80,15 @@ namespace S3mToMidi.LilyPond
                 int time = 0;
                 while (time + subdivision <= measureDuration)
                 {
-                    // do not let the duration cross a beat
+                    // dotted durations of a beat or longer must start on a beat
+                    // shorter dotted durations must not cross a beat
                     // e.g. in 4/4, only add a dotted eighth note if
-                    // it complete fits within a quarter of the measure
+                    // it completely fits within a quarter of the measure
                     int nextTime = time + subdivision;
-                    int left = time / BeatValue;
-                    int right = nextTime / BeatValue;
-                    if (nextTime % BeatValue == 0){ right = Math.Max(0, right - 1); }
-                    if (left == right)
+                    int left = time / BeatDuration;
+                    int right = (nextTime - 1) / BeatDuration;
+                    bool isAllowed = BeatDuration <= subdivision ? time % BeatDuration == 0 : left == right;
+                    if (isAllowed)
                     {
                         if (!grid.TryGetValue(time, out List<int>? durations))
                         {

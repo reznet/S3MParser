@@ -57,6 +57,7 @@ namespace S3mToMidi.Tests.LilyPondTests
 \clef bass
 \time 4/4
 \set fontSize = #0
+\override NoteHead.color = #(universal-color 'orange)
 b-flat,4
 }
 ".NormalizeLilyPondText(), stringWriter.ToString().NormalizeLilyPondText());
@@ -83,6 +84,7 @@ b-flat,4
 \clef bass
 \time 4/4
 \set fontSize = #0
+\override NoteHead.color = #(universal-color 'orange)
 b-flat,1
 }
 ".NormalizeLilyPondText(), stringWriter.ToString().NormalizeLilyPondText());
@@ -139,6 +141,7 @@ b-flat,2.
 \clef bass
 \time 4/4
 \set fontSize = #0
+\override NoteHead.color = #(universal-color 'orange)
 b-flat,4
 \set fontSize = #0
 b-flat,2.~ 4

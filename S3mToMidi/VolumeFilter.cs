@@ -14,9 +14,16 @@ namespace S3mToMidi
                 {
                     foreach (ChannelEvent channelEvent in row.ChannelEvents)
                     {
-                        if (channelEvent.HasVolume && channelEvent.Volume < VolumeThreshold)
+                        // remove quiet notes (e.g. echoes) and volume changes so the previous note keeps playing.
+                        // an explicit volume of 0 still silences the channel.
+                        if (channelEvent.HasVolume && 0 < channelEvent.Volume && channelEvent.Volume < VolumeThreshold)
                         {
-                            channelEvent.Volume = 0;
+                            if (channelEvent.NoteAction == NoteAction.Start)
+                            {
+                                channelEvent.Note = -1;
+                                channelEvent.Instrument = null;
+                            }
+                            channelEvent.Volume = null;
                         }
                     }
                 }

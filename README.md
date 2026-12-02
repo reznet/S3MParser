@@ -26,7 +26,7 @@ Use the `--pattern <patter number>` command line parameter to export a single pa
 
 ### Minimum volume
 
-Use the `--minimum-volume <volume level 0-64>` command line parameter to filter out quiet notes.  Any note with a volume lower than `<volume level>` will be treated as volume `0`.  Use this to simplify the output file and also to remove most note echos. Note that this may introduce gaps in the output midi file.
+Use the `--minimum-volume <volume level 0-64>` command line parameter to filter out quiet notes.  Any note or volume change with a volume lower than `<volume level>` is removed, so the previous note keeps playing.  Use this to simplify the output file and also to remove most note echos.  An explicit volume of `0` in the song still ends the playing note.
 
 ## Examples
 ```

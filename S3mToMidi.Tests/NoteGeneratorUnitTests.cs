@@ -56,4 +56,30 @@ public class NoteGeneratorUnitTests
         Assert.AreEqual(expectedNumerator, numerator);
         Assert.AreEqual(expectedDenominator, denominator);
     }
+
+    [TestMethod]
+    public void MinimumVolumeRemovesEchoWithoutEndingPreviousNote()
+    {
+        S3MFile trackerFile = new S3MFile();
+        trackerFile.InitialTempo = 120;
+        trackerFile.InitialSpeed = 3;
+        trackerFile.OrderCount = 1;
+        trackerFile.Orders = new int[] { 0 };
+        trackerFile.PatternCount = 1;
+        trackerFile.Patterns = new List<Pattern>(){ new Pattern(){ PatternNumber = 0 } };
+
+        trackerFile.Patterns[0].Rows[0].ChannelEvents[0] = new S3M.ChannelEvent(1){ Note = 32, Instrument = 1, Volume = 64 };
+        trackerFile.Patterns[0].Rows[2].ChannelEvents[0] = new S3M.ChannelEvent(1){ Note = 32, Instrument = 1, Volume = 16 };
+        trackerFile.Patterns[0].Rows[4].ChannelEvents[0] = new S3M.ChannelEvent(1){ Note = 0xFE };
+
+        new VolumeFilter() { VolumeThreshold = 32 }.Apply(trackerFile);
+        var noteEvents = new NoteEventGenerator(new NoteEventGeneratorOptions(), (c) => new MidiOutputChannel(c)).Generate(trackerFile);
+
+        var notes = noteEvents[1].OfType<NoteEvent>().ToList();
+        Assert.AreEqual(2, notes.Count);
+        Assert.AreEqual(NoteEvent.EventType.NoteOn, notes[0].Type);
+        Assert.AreEqual(0, notes[0].Tick);
+        Assert.AreEqual(NoteEvent.EventType.NoteOff, notes[1].Type);
+        Assert.AreEqual(4 * 12, notes[1].Tick);
+    }
 }

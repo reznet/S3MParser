@@ -32,6 +32,19 @@ public class TimeUnitTests
     }
 
     [TestMethod]
+    public void TimeSignatureChangeStartsNewMeasure()
+    {
+        Time time = new Time();
+        time.SetTimeSignature(4, 4);
+        time.AddTime(Durations.QuarterNote);
+        time.SetTimeSignature(3, 4);
+
+        var ties = time.GetNoteTies(Durations.DottedHalfNote);
+
+        CollectionAssert.AreEqual(new[] { Durations.DottedHalfNote }, ties);
+    }
+
+    [TestMethod]
     public void WholeNoteTiedToQuarterNoteInFourFour()
     {
         Time time= new();

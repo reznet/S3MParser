@@ -50,6 +50,7 @@ namespace S3mToMidi.LilyPond
             this.beatValue = beatValue;
             TicksPerMeasure = Durations.WholeNote / beatValue * beatsPerBar;
             TicksSinceLastTimeSignatureChange = 0;
+            TickInMeasure = 0;
             subdivider = new MeterSubdivider(this.beatsPerBar, this.beatValue);
             return true;
         }

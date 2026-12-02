@@ -80,14 +80,6 @@ namespace S3mToMidi
             }
         }
 
-        public int? PlayingVelocity
-        {
-            get
-            {
-                return _outputChannels.Values.Where(c => c.IsPlayingNote).Select(c => (int?)c.CurrentNote!.Velocity).FirstOrDefault();
-            }
-        }
-
         public int? PlayingInstrument
         {
             get

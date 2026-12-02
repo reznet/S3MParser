@@ -66,7 +66,7 @@ namespace S3mToMidi
                     Console.Out.WriteLine("Could not find any complete notes in channel {0}", channelNumber);
                     continue;
                 }
-                collapsedEvents = SplitNotesAtTempoChanges(collapsedEvents);
+                collapsedEvents = SplitNotesAtMetaEvents(collapsedEvents);
                 var withRests = WithRestEvents(collapsedEvents).ToImmutableList();
                 var withSplits = SplitNotesByTimeSignature2(withRests).ToImmutableList();
 
@@ -294,11 +294,12 @@ namespace S3mToMidi
         }
 
         /// <summary>
-        /// Splits notes into tied notes at tempo changes, since LilyPond can only change tempo between notes.
+        /// Splits notes into tied notes at tempo and time signature changes,
+        /// since LilyPond can only change tempo or time signature between notes.
         /// </summary>
-        private static ImmutableList<Event> SplitNotesAtTempoChanges(ImmutableList<Event> events)
+        private static ImmutableList<Event> SplitNotesAtMetaEvents(ImmutableList<Event> events)
         {
-            var tempoTicks = events.OfType<TempoEvent>().Select(e => e.Tick).Distinct().Order().ToList();
+            var tempoTicks = events.Where(e => e is TempoEvent or TimeSignatureEvent).Select(e => e.Tick).Distinct().Order().ToList();
             var result = new List<Event>();
             foreach (var @event in events)
             {

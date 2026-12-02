@@ -82,4 +82,26 @@ public class NoteGeneratorUnitTests
         Assert.AreEqual(NoteEvent.EventType.NoteOff, notes[1].Type);
         Assert.AreEqual(4 * 12, notes[1].Tick);
     }
+
+    [TestMethod]
+    public void NoteHeldAcrossPatternsIsNotRetriggered()
+    {
+        S3MFile trackerFile = new S3MFile();
+        trackerFile.InitialTempo = 120;
+        trackerFile.InitialSpeed = 3;
+        trackerFile.OrderCount = 2;
+        trackerFile.Orders = new int[] { 0, 1 };
+        trackerFile.PatternCount = 2;
+        trackerFile.Patterns = new List<Pattern>(){ new Pattern(){ PatternNumber = 0 }, new Pattern(){ PatternNumber = 1 } };
+
+        trackerFile.Patterns[0].Rows[60].ChannelEvents[0] = new S3M.ChannelEvent(1){ Note = 0x50, Instrument = 2 };
+        trackerFile.Patterns[1].Rows[24].ChannelEvents[0] = new S3M.ChannelEvent(1){ Note = 0xFE };
+
+        var noteEvents = new NoteEventGenerator(new NoteEventGeneratorOptions(), (c) => new MidiOutputChannel(c)).Generate(trackerFile);
+
+        var notes = noteEvents[1].OfType<NoteEvent>().ToList();
+        Assert.AreEqual(2, notes.Count);
+        Assert.AreEqual(60 * 12, notes[0].Tick);
+        Assert.AreEqual((64 + 24) * 12, notes[1].Tick);
+    }
 }

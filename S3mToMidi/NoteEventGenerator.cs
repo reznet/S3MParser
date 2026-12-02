@@ -76,19 +76,6 @@ namespace S3mToMidi
                     continue;
                 }
 
-                // hack because there could be a time signature change in between patterns
-                ForEachChannel((c) => 
-                {
-                    if(c.IsPlayingNote)
-                    {
-                        var pitch = c.PlayingPitch;
-                        var instrument = c.PlayingInstrument!.Value;
-                        var velocity = c.PlayingVelocity;
-                        c.NoteOff(tick);
-                        c.NoteOn(tick, instrument, pitch, velocity);
-                    }
-                });
-
                 Console.WriteLine("Order {0} Pattern {1}", orderIndex, pattern.PatternNumber);
 
                 int patternStartTick = tick;

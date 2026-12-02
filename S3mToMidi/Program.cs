@@ -35,6 +35,9 @@ namespace S3mToMidi
             [Option('o', "output", Required = false, HelpText = "Path to write the output to.")]
             public string? OutputFile { get; set; }
 
+            [Option("print-start-seconds", Required = false, HelpText = "Print how many seconds of the song are skipped by --start-order and exit.  Use this to line up audio of the full song with the exported output.")]
+            public bool PrintStartSeconds { get; set; }
+
             [Option("sample-notehead", Required = false, HelpText = "Override the notehead used for a sample.  Format <sample-number>:<notehead name>.  Sample numbers start at 1.")]
             public IEnumerable<string> SampleNoteheads { get; set; }
         }
@@ -52,6 +55,12 @@ namespace S3mToMidi
             _ = parser.ParseArguments<Options>(args).WithParsed(o =>
                    {
                        S3MFile file = S3MFile.Parse(o.InputFile);
+
+                       if (o.PrintStartSeconds)
+                       {
+                           Console.Out.WriteLine(SongTimer.GetSecondsBeforeOrder(file, o.StartOrder ?? 0).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+                           return;
+                       }
 
                        if (o.MinimumVolume.HasValue)
                        {

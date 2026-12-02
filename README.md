@@ -18,7 +18,9 @@ Because the "drum" tracks in the module are currently mapped to the default pian
 
 ### Start Order
 
-Some songs have intros that use tempo and speed for special effects and cannot be easily understood with notation.  Use the `--start-order <order number>` command line switch to specify which pattern in the song's pattern order to start from.  You can get this information by opening the song in a tracker and going to the `Orders` page.  Note that the order is not the same as the pattern number.  In particular this is needed for v-bogey because the time signature of the intro cannot be handled correctly by any notation programs I've found.
+Some songs have intros that use tempo and speed for special effects and cannot be easily understood with notation.  Use the `--start-order <order number>` command line switch to specify which pattern in the song's pattern order to start from.  You can get this information by opening the song in a tracker and going to the `Orders` page.  Note that the order is not the same as the pattern number.  For example, use `--start-order 4` to skip the "Top Gun" sound effect intro of v-bogey.
+
+When making a video, the audio of the full song needs to be trimmed to match.  `--print-start-seconds` prints how many seconds of audio come before the start order, and `generate_scrolling_score.sh` does this automatically.
 
 ### Pattern
 
@@ -35,9 +37,22 @@ S3mToMidi --file mysong.s3m
 # export pattern 20 from v-blast
 S3mToMidi --file v-blast.s3m --pattern 20
 
-# start v-bogey after the Top Gun intro and exclude the drum channels
+# remove echos from v-bogey and exclude the drum channels
+S3mToMidi --file v-bogey.s3m --minimum-volume 32 --exclude-channel 4 --exclude-channel 5
+
+# same, but start after the Top Gun intro
 S3mToMidi --file v-bogey.s3m --minimum-volume 32 --start-order 4 --exclude-channel 4 --exclude-channel 5
 ```
+
+## Scrolling score videos
+
+`generate_scrolling_score.sh <song> [S3mToMidi options]` renders a scrolling score video with the song's audio to `output/`.  Any options after the song are passed to S3mToMidi, e.g.
+
+```
+./generate_scrolling_score.sh songs/v-bogey.s3m --minimum-volume 32 --exclude-channel 4 --exclude-channel 5
+```
+
+`generate_all_scrolling_scores.sh` renders every song listed in it, along with each song's options.
 
 # Notes
 Since the program was originally written to aid in education, it does not support all effects, and really only works with chiptunes written by virt.  I welcome contributions to support more songs or improve the existing support.

@@ -31,7 +31,7 @@ if [[ ! -a "$temp_dir/$filename_no_extension.wav" ]]; then
 fi
 
 # merge video and audio
-/Users/jeff/Downloads/ffmpeg -y \
+ffmpeg -y \
     -i "$temp_dir/$filename_no_extension.avi" \
     -i "$temp_dir/$filename_no_extension.wav" \
     -c:v libx264 -crf 0 -pix_fmt yuv420p \

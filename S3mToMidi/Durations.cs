@@ -1,6 +1,4 @@
-﻿using Melanchall.DryWetMidi.Multimedia;
-
-namespace S3mToMidi;
+﻿namespace S3mToMidi;
 
 public class Durations
 {

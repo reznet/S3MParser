@@ -7,7 +7,6 @@ namespace S3mToMidi.Tests.LilyPondTests;
 public class GetNoteTiesUnitTests_FourFour_Complex
 {
     [TestMethod]
-    [Ignore("Tie logic is unfinished")]
     public void WeirdThingAfterEighthAndThirtySecondNote()
     {
         Time time = new Time();
@@ -16,12 +15,10 @@ public class GetNoteTiesUnitTests_FourFour_Complex
 
         var ties = time.GetNoteTies(Durations.DottedQuarterNote + Durations.SixtyFourthNoteTriplet);
 
-        Assert.AreEqual(1, ties.Length, "wrong number of ties");
-        Assert.AreEqual(Durations.SixtyFourthNote, ties[0]);
+        CollectionAssert.AreEqual(new[] { Durations.ThirtySecondNote, Durations.SixteenthNote, Durations.QuarterNote, Durations.SixteenthNoteTriplet }, ties);
     }
 
     [TestMethod]
-    [Ignore("Tie logic is unfinished")]
     public void WeirdThing()
     {
         Time time = new Time();
@@ -30,8 +27,20 @@ public class GetNoteTiesUnitTests_FourFour_Complex
 
         var ties = time.GetNoteTies(112);
 
-        Assert.AreEqual(1, ties.Length, "wrong number of ties");
-        Assert.AreEqual(Durations.SixtyFourthNote, ties[0]);
+        // starts on a sixteenth triplet, so get back on the plain grid before continuing
+        CollectionAssert.AreEqual(new[] { Durations.SixteenthNoteTriplet, Durations.QuarterNote }, ties);
+    }
+
+    [TestMethod]
+    public void SpeedFiveRowUsesTriplets()
+    {
+        Time time = new Time();
+        time.SetTimeSignature(4, 4);
+
+        // one row at speed 5 is 20 ticks, which cannot be written without tuplets
+        var ties = time.GetNoteTies(20);
+
+        CollectionAssert.AreEqual(new[] { Durations.SixteenthNoteTriplet, Durations.SixtyFourthNoteTriplet }, ties);
     }
 
     [TestMethod]

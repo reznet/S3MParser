@@ -139,7 +139,7 @@ namespace S3mToMidi.LilyPond
                         time.AddTime(subDuration);
                     }
 
-                    if ( i + 1 < durations.Length )
+                    if (noteWithDuration != null && i + 1 < durations.Length)
                     {
                         // add ties across bar lines
                         writer.Write(" ~ ");

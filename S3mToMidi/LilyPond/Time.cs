@@ -39,7 +39,6 @@ namespace S3mToMidi.LilyPond
             ( Durations.DottedSixtyFourthNote, "64." ),
             ( Durations.SixtyFourthNote, "64" ),
             ( Durations.SixtyFourthNoteTriplet, "\\tuplet 3/2 { 64 }"),
-            ( Durations.DottedOneTwentyEighthNote * 3 / 2, "128." ),
             ( Durations.OneTwentyEighthNote, "128" ),
             ( Durations.OneTwentyEighthNoteTriplet, "\\tuplet 3/2 { 128 }"),
         };
@@ -51,7 +50,7 @@ namespace S3mToMidi.LilyPond
             this.beatValue = beatValue;
             TicksPerMeasure = Durations.WholeNote / beatValue * beatsPerBar;
             TicksSinceLastTimeSignatureChange = 0;
-            subdivider = new OriginalSubdivider(this.beatsPerBar, this.beatValue);
+            subdivider = new MeterSubdivider(this.beatsPerBar, this.beatValue);
             return true;
         }
 
@@ -66,46 +65,27 @@ namespace S3mToMidi.LilyPond
 
         public int[] GetBarlineTies(int duration)
         {
-            var measure = TicksSinceLastTimeSignatureChange / TicksPerMeasure;
             var tickInMeasure = TicksSinceLastTimeSignatureChange % TicksPerMeasure;
             var ticksRemainingInMeasure = TicksPerMeasure - tickInMeasure;
-
-            Console.Out.WriteLine("Tick {0}/{1} ticks into measure {2} since the last time signature change (global tick {3}).  there are {4} ticks left in the measure.", tickInMeasure, TicksPerMeasure, measure, TotalTicks, ticksRemainingInMeasure);
 
             Debug.Assert(0 < ticksRemainingInMeasure);
             Debug.Assert(0 < duration);
 
-            if (duration <= ticksRemainingInMeasure)
+            // split the duration at every barline it crosses
+            List<int> durations = [Math.Min(duration, ticksRemainingInMeasure)];
+            int remaining = duration - durations[0];
+            while (0 < remaining)
             {
-                return new int[] { duration };
+                int durationInMeasure = Math.Min(remaining, TicksPerMeasure);
+                durations.Add(durationInMeasure);
+                remaining -= durationInMeasure;
             }
-            else
-            {
-                List<int> durations = new List<int>();
-                durations.Add(ticksRemainingInMeasure);
-                durations.Add(duration - ticksRemainingInMeasure);
-                Console.Out.WriteLine("Split duration {0} across bar lines into [{1}]", duration, string.Join(", ", durations));
-                return durations.ToArray();
-            }
+            return durations.ToArray();
         }
 
         public int[] GetNoteTies(int duration)
         {
-            int tick = TickInMeasure;
-            int remainingDuration = duration;
-            /*
-            while (0 < remainingDuration)
-            {
-                int subDuration = subdivider.GetNextSubdivision(tick, tick + remainingDuration);
-                Debug.Assert(subDuration != default, "can't find a subduration");
-                tick += subDuration;
-                remainingDuration -= subDuration;
-                ties.Add(subDuration);
-            }
-*/
-
-            var ties = subdivider.GetSubdivisions(tick, tick + duration);
-            Console.Out.WriteLine("Split duration {0} inside a measure starting at {1} into [{2}]", duration, TickInMeasure, string.Join(", ", ties));
+            var ties = subdivider.GetSubdivisions(TickInMeasure, TickInMeasure + duration);
 
             int sumOfTies = ties.Sum();
             Debug.Assert(sumOfTies == duration, $"Ties sum up to {sumOfTies} which does not match input duration {duration}");

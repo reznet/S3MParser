@@ -20,6 +20,18 @@ public class TimeUnitTests
     }
 
     [TestMethod]
+    public void NoteLongerThanTwoMeasuresIsSplitAtEveryBarline()
+    {
+        Time time = new Time();
+        time.SetTimeSignature(4, 4);
+        time.AddTime(Durations.HalfNote);
+
+        var ties = time.GetBarlineTies(Durations.WholeNote * 2 + Durations.QuarterNote);
+
+        CollectionAssert.AreEqual(new[] { Durations.HalfNote, Durations.WholeNote, Durations.HalfNote + Durations.QuarterNote }, ties);
+    }
+
+    [TestMethod]
     public void WholeNoteTiedToQuarterNoteInFourFour()
     {
         Time time= new();
@@ -128,12 +140,11 @@ public class TimeUnitTests
 
         var ties = time.GetNoteTies(Durations.WholeNote - Durations.ThirtySecondNote);
 
-        Assert.AreEqual(5, ties.Length, "wrong number of ties");
+        Assert.AreEqual(4, ties.Length, "wrong number of ties");
         Assert.AreEqual(Durations.HalfNote, ties[0]);
         Assert.AreEqual(Durations.QuarterNote, ties[1]);
         Assert.AreEqual(Durations.EighthNote, ties[2]);
-        Assert.AreEqual(Durations.SixteenthNote, ties[3]);
-        Assert.AreEqual(Durations.ThirtySecondNote, ties[4]);
+        Assert.AreEqual(Durations.DottedSixteenthNote, ties[3]);
     }
 
     [TestMethod]

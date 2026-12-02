@@ -43,4 +43,17 @@ public class NoteGeneratorUnitTests
 
         Assert.AreEqual(typeof(SongEndEvent), noteEvents[3][4].GetType());
     }
+
+    [TestMethod]
+    [DataRow(4 * 384, 4, 4)]
+    [DataRow(5 * 96, 5, 4)]
+    [DataRow(39 * 4, 13, 32)]   // 39 tracker ticks
+    [DataRow(328 * 4, 41, 12)]  // v-bogey order 3 has rows at speed 8, so it needs a triplet based measure
+    public void TimeSignatureMatchesPatternLength(int measureTicks, int expectedNumerator, int expectedDenominator)
+    {
+        var (numerator, denominator) = NoteEventGenerator.GetTimeSignature(measureTicks);
+
+        Assert.AreEqual(expectedNumerator, numerator);
+        Assert.AreEqual(expectedDenominator, denominator);
+    }
 }

@@ -93,7 +93,6 @@ namespace S3mToMidi
 
                 int patternStartTick = tick;
                 int rowIndex = rowSkip;
-                int patternTrackerTicks = 0;
                 for (; rowIndex < pattern.Rows.Length; rowIndex++)
                 {
                     Row row = pattern.Rows[rowIndex];
@@ -185,7 +184,6 @@ namespace S3mToMidi
                     }
 
                     tick += rowSpeedToTicks(speed);
-                    patternTrackerTicks += speed;
 
 
                     if (breakPatternToRow)
@@ -197,59 +195,7 @@ namespace S3mToMidi
 
 
                 }
-                /*
-                Console.WriteLine("Pattern {0} ending tracker ticks is {1} and midi ticks is {2}", pattern.PatternNumber, patternTrackerTicks, tick);
-
-                Console.WriteLine("Pattern {0} is {1} tracker ticks long", pattern.PatternNumber, (float)patternTrackerTicks);
-                Console.WriteLine("Pattern {0} is {1} quarter notes long", pattern.PatternNumber, patternTrackerTicks / 24.0);
-                Console.WriteLine("Pattern {0} is {1} eighth notes long", pattern.PatternNumber, patternTrackerTicks / 12.0);
-                Console.WriteLine("Pattern {0} is {1} 16th notes long", pattern.PatternNumber, patternTrackerTicks / 6.0);
-                Console.WriteLine("Pattern {0} is {1} 32nd notes long", pattern.PatternNumber, patternTrackerTicks / 3.0);
-                */
-                // 32nd  - / 3.0
-                // 96th - / 1.0
-                // half notes / 48
-                // whole notes / 96
-                // every pattern tick is 24th of a quarter note
-                // (1 quarter note / 24) * 64 = 
-
-                int denominator = 0;
-                int numerator = 0;
-                int remainder = 0;
-                int lastNumerator = 0;
-                int lastDenominator = 0;
-                int ticksPerDenominator = 0;
-                for (int i = 0; i < 5; i++)
-                {
-                    ticksPerDenominator = 24 / (int)Math.Pow(2, i);
-                    lastDenominator = (int)Math.Pow(2, i + 2);
-                    int pow = (int)Math.Pow(2, i);
-                    lastNumerator = patternTrackerTicks / ticksPerDenominator;
-                    remainder = patternTrackerTicks % ticksPerDenominator;
-
-                    // Console.WriteLine("Pattern {0} could be {1}/{2} with remainder {3}", pattern.PatternNumber, lastNumerator, lastDenominator, remainder);
-
-                    if (remainder == 0)
-                    {
-                        denominator = lastDenominator;
-                        numerator = lastNumerator;
-
-                        // if numerator is a multiple of denominator
-                        if (numerator % denominator == 0)
-                        {
-                            // assign the denominator to the numerator to simplify measures
-                            // since measures don't exist in MIDI, there's no difference between
-                            // 8/4 and 4/4, so let's go with the simplest time signature
-                            numerator = denominator;
-                        }
-                        break;
-                    }
-                }
-
-                if (0 < remainder)
-                {
-                    throw new Exception($"The time signature in pattern {pattern.PatternNumber} cannot be expressed with MIDI.");
-                }
+                var (numerator, denominator) = GetTimeSignature(tick - patternStartTick);
 
                 ForEachChannel((channel) => 
                 {
@@ -306,6 +252,34 @@ namespace S3mToMidi
             return channelEvents;
         }
         private SortedDictionary<int, ChannelMultiplexer> channels = [];
+
+        /// <summary>
+        /// Gets a time signature whose measure is exactly the given length so that barlines stay in sync with patterns.
+        /// </summary>
+        internal static (int numerator, int denominator) GetTimeSignature(int measureTicks)
+        {
+            // prefer regular time signatures, then fall back to triplet based ones (e.g. 41/12)
+            // for patterns with speeds that are not a multiple of 3
+            int[] denominators = [4, 8, 16, 32, 64, 128, 12, 24, 48, 96, 192];
+            foreach (int denominator in denominators)
+            {
+                int ticksPerBeat = Durations.WholeNote / denominator;
+                if (measureTicks % ticksPerBeat == 0)
+                {
+                    int numerator = measureTicks / ticksPerBeat;
+
+                    // since measures don't exist in MIDI, there's no difference between
+                    // 8/4 and 4/4, so let's go with the simplest time signature
+                    if (numerator % denominator == 0)
+                    {
+                        numerator = denominator;
+                    }
+                    return (numerator, denominator);
+                }
+            }
+
+            throw new Exception($"A measure of {measureTicks} ticks cannot be expressed as a time signature.");
+        }
 
         private void ForEachChannel(Action<ChannelMultiplexer> action)
         {

@@ -89,6 +89,11 @@ namespace S3mToMidi
             {
                 result.Add(new SetTempoEvent(60000000 / tempoEvent.TempoBpm));
             }
+            else if (e is TimeSignatureEvent unsupportedTimeSignature && !IsPowerOfTwo(unsupportedTimeSignature.BeatValue))
+            {
+                // MIDI can only store time signatures like 4/4 or 7/8, not triplet based ones like 41/12
+                Console.WriteLine("Skipping time signature {0}/{1} at tick {2} because MIDI does not support it.", unsupportedTimeSignature.BeatsPerBar, unsupportedTimeSignature.BeatValue, unsupportedTimeSignature.Tick);
+            }
             else if (e is TimeSignatureEvent timeSignatureEvent)
             {
                 const byte ClocksPerMetronomeClick = 24;
@@ -107,6 +112,11 @@ namespace S3mToMidi
                 Debug.Fail("unknown event type " + e.GetType().Name);
             }
             return result;
+        }
+
+        private static bool IsPowerOfTwo(int value)
+        {
+            return 0 < value && (value & (value - 1)) == 0;
         }
 
         private static int ChannelNoteToMidiPitch(int note)

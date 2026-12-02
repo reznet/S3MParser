@@ -10,7 +10,6 @@
     [DeploymentItem("sd.s3m")]
     [DeploymentItem("d04.s3m")]
     [DeploymentItem("longname.s3m")]
-    [DeploymentItem("v-shock.s3m")]
     public class ParserTests
     {
         [TestMethod]
@@ -85,8 +84,14 @@
         [TestMethod]
         public void ChannelEventsAreStoredByChannelNumber()
         {
-            // channel 3 is empty on this row, so channel 4 is the third event in the file
-            Row row = S3MFile.Parse("v-shock.s3m").Patterns[8].Rows[17];
+            // channel 3 is empty on this row, so channel 4 is the second event in the file
+            byte[] patternData =
+            [
+                0xA1, 0x62, 2, 19, 0xD1,    // channel 2: note, instrument, and SD1
+                0x63, 0x40, 6, 20,          // channel 4: note, instrument, and volume 20
+                0,                          // end of row
+            ];
+            Row row = ParseWithPattern(patternData).Patterns[0].Rows[0];
 
             Assert.AreEqual(CommandType.Notedelay, row.ChannelEvents[1].Command);
             Assert.AreEqual(2, row.ChannelEvents[1].ChannelNumber);
@@ -95,6 +100,40 @@
             Assert.AreEqual(4, row.ChannelEvents[3].ChannelNumber);
             Assert.AreEqual(20, row.ChannelEvents[3].Volume);
             Assert.IsTrue(row.ChannelEvents[3].HasVolume);
+        }
+
+        /// <summary>
+        /// Parses test.s3m with its first pattern replaced by the given rows.
+        /// </summary>
+        private static S3MFile ParseWithPattern(byte[] firstRowData)
+        {
+            var bytes = new List<byte>(File.ReadAllBytes("test.s3m"));
+            while (bytes.Count % 16 != 0)
+            {
+                bytes.Add(0);
+            }
+            int parapointer = bytes.Count / 16;
+
+            // pattern length, then the first row, then 63 empty rows
+            byte[] pattern = [.. BitConverter.GetBytes((ushort)(2 + firstRowData.Length + 63)), .. firstRowData, .. new byte[63]];
+            bytes.AddRange(pattern);
+
+            int orderCount = BitConverter.ToUInt16(bytes.ToArray(), 0x20);
+            int instrumentCount = BitConverter.ToUInt16(bytes.ToArray(), 0x22);
+            int patternPointerOffset = 0x60 + orderCount + (instrumentCount * 2);
+            bytes[patternPointerOffset] = (byte)(parapointer & 0xFF);
+            bytes[patternPointerOffset + 1] = (byte)(parapointer >> 8);
+
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllBytes(path, [.. bytes]);
+                return S3MFile.Parse(path);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
 
         [TestMethod]
